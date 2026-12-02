@@ -214,7 +214,7 @@ jobs:
           python -m pip install uproot3
       - name: Test with pytest
         run: |
-          pytest --benchmark-disable --cov=tf_pwa
+          pytest --benchmark-disable --cov=tf_pwa tf_pwa
           mv .coverage uproot3.coverage
       - name: Upload pytest test results
         uses: actions/upload-artifact@v4
