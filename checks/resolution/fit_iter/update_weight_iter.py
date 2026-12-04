@@ -1,12 +1,15 @@
 import sys
 
 import numpy as np
+import yaml
 
 from tf_pwa.config_loader import ConfigLoader
 
 if len(sys.argv) == 1:
-    phsp_rec = np.load("../data/phsp_rec.dat")
-    np.savetxt("phsp_weight_iter.dat", np.ones(phsp_rec.shape[0]))
+    n_lines = np.loadtxt("../data/phsp_rec.dat", usecols=0).shape[0]
+    with open("config_iter.yml") as f:
+        n_content = len(yaml.safe_load(f)["data"]["dat_order"])
+    w = np.ones(n_lines // n_content)
 else:
     params = sys.argv[1]
 
@@ -19,4 +22,5 @@ else:
     amp = config.get_amplitude()
     w = amp(phsp_truth) / amp(phsp_rec)
     w = np.clip(w, 1e-6, 1e6)
-    np.savetxt("phsp_weight_iter.dat", w)
+
+np.savetxt("phsp_weight_iter.dat", w)
