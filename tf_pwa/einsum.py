@@ -3,6 +3,7 @@ from functools import lru_cache
 
 from opt_einsum import contract, contract_path, get_symbol
 
+from .config import get_config
 from .tensorflow_wrapper import tf
 
 # from pysnooper import snoop
@@ -150,6 +151,10 @@ def contract_path_cache(*args, **kwargs):
 
 
 def einsum(expr, *args, **kwargs):
+
+    if get_config("use_tf_einsum"):
+        return tf.einsum(expr, *args, **kwargs)
+
     shapes = [replace_none_in_shape(i.shape, 10000) for i in args]
     expr, extra = replace_ellipsis(expr, shapes)
     path, path_info = contract_path_cache(
