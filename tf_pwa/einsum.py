@@ -69,7 +69,7 @@ def ordered_indices(expr, shapes):
     base_order["_min"] = -1
     base_order["_max"] = max_i
 
-    combined_index = set("".join(idx_input)) - set(final_index)
+    combined_index = sorted(set("".join(idx_input)) - set(final_index))
     bound_dict = {}
     for i in combined_index:
         bound_dict[i] = ([], [])
@@ -179,12 +179,63 @@ def einsum(expr, *args, **kwargs):
         out_idx = set("".join(part_in_idx)) & set(
             final_index + "".join(in_idx)
         )
-        out_idx = "".join(sorted(out_idx, key=lambda x: base_order[x]))
+        out_idx = "".join(sorted(out_idx, key=lambda x: (base_order[x], x)))
         in_idx.append(out_idx)
         expr_i = "{}->{}".format(",".join(part_in_idx), out_idx)
         result = tensor_einsum_reduce_sum(expr_i, *part_data, order=base_order)
         data.append(result)
     return tf.reshape(data[0], replace_none_in_shape(final_shape, -1))
+
+
+@lru_cache(maxsize=None)
+def _bcast_ndims(shape_a, shape_b):
+    """Effective broadcast dimensions after TF's fewer_dims optimization."""
+    if shape_a == shape_b:
+        return 1
+    runs = 0
+    prev = None
+    for da, db in zip(shape_a, shape_b):
+        is_one_a = da == 1
+        is_one_b = db == 1
+        if is_one_a and is_one_b:
+            continue
+        current = (is_one_a, is_one_b)
+        if current != prev:
+            runs += 1
+            prev = current
+    return runs
+
+
+@lru_cache(maxsize=None)
+def _bcast_shape(shape_a, shape_b):
+    ret = []
+    for da, db in zip(shape_a, shape_b):
+        if da == 1:
+            ret.append(db)
+        else:
+            ret.append(da)
+    return tuple(ret)
+
+
+@lru_cache(maxsize=None)
+def _expanded_shapes_and_fallback(idxs, shapes, require_order):
+    """Return expanded shapes and whether Mul needs the rank>5 fallback.
+
+    The decision is cached by the step inputs (operand index strings, operand
+    shapes, and the chosen common axis order).
+    """
+    expand_shapes = tuple(
+        tuple(dict(zip(idx, shape)).get(i, 1) for i in require_order)
+        for idx, shape in zip(idxs, shapes)
+    )
+    if len(require_order) <= 5 or len(expand_shapes) <= 1:
+        return expand_shapes, False
+    current = expand_shapes[-1]
+    for next_shape in reversed(expand_shapes[:-1]):
+        if _bcast_ndims(current, next_shape) > 5:
+            return expand_shapes, True
+        current = _bcast_shape(current, next_shape)
+    return expand_shapes, False
 
 
 def tensor_einsum_reduce_sum(expr, *args, order):
@@ -199,7 +250,13 @@ def tensor_einsum_reduce_sum(expr, *args, order):
             warnings.warn("inner product")
             return tf.einsum(expr, *args)
 
-    require_order = sorted(set(ein_s[0]) - {","}, key=lambda x: order[x])
+    require_order = sorted(set(ein_s[0]) - {","}, key=lambda x: (order[x], x))
+    shapes = tuple(tuple(i.shape) for i in args)
+    expand_shapes, need_fallback = _expanded_shapes_and_fallback(
+        tuple(idxs), shapes, tuple(require_order)
+    )
+    if need_fallback:
+        return tf.einsum(expr, *args)
 
     # transpose
     t_args = []
@@ -207,7 +264,7 @@ def tensor_einsum_reduce_sum(expr, *args, order):
 
     def args_it(it):
         i, j = idxs[it], args[it]
-        sorted_idx = sorted(i, key=lambda x: order[x])
+        sorted_idx = sorted(i, key=lambda x: (order[x], x))
         if list(i) == sorted_idx:
             return j
         else:
@@ -218,16 +275,6 @@ def tensor_einsum_reduce_sum(expr, *args, order):
     # reshape
     sum_idx = set(require_order) - set(final_index)
     sum_idx_idx = [i for i, j in enumerate(require_order) if j in sum_idx]
-    shapes = [i.shape for i in args]
-
-    def expand_shape_it(idx, shape):
-        shape_dict = dict(zip(idx, shape))
-        ex_shape = [shape_dict.get(i, 1) for i in require_order]
-        return ex_shape
-
-    expand_shapes = [
-        expand_shape_it(idx, shape) for idx, shape in zip(idxs, shapes)
-    ]
 
     # print(expr, order, expand_shapes)
     s_args = [
