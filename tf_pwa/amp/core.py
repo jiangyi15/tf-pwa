@@ -876,13 +876,23 @@ class HelicityDecay(AmpDecay):
 
     def get_cg_matrix(self, out_sym=False):
         ls = self.get_ls_list()
+        ja = self.core.J
+        jb = self.outs[0].J
+        jc = self.outs[1].J
+        n = self.n_helicity_inner()  # require helicity_inner_full
         return self._get_cg_matrix(
-            ls, out_sym=out_sym, helicity_inner_full=self.helicity_inner_full
+            ls,
+            ja,
+            jb,
+            jc,
+            tuple(n),
+            out_sym=out_sym,
+            helicity_inner_full=self.helicity_inner_full,
         )
 
     @functools.lru_cache()
     def _get_cg_matrix(
-        self, ls, out_sym=False, helicity_inner_full=False
+        self, ls, ja, jb, jc, n, out_sym=False, helicity_inner_full=False
     ):  # CG factor inside H
         """
         [(l,s),(lambda_b,lambda_c)]
@@ -893,10 +903,6 @@ class HelicityDecay(AmpDecay):
           \\langle l, s, 0, \\lambda_b - \\lambda_c | j_a, \\lambda_b - \\lambda_c \\rangle
         """
         m = len(ls)
-        ja = self.core.J
-        jb = self.outs[0].J
-        jc = self.outs[1].J
-        n = self.n_helicity_inner()  # require helicity_inner_full
         ret = np.zeros(shape=(m, *n))
         sqrt = np.sqrt
         my_cg_coef = cg_coef
@@ -2005,7 +2011,7 @@ class DecayGroup(BaseDecayGroup, AmpBase):
 
     def sum_amp_polarization(self, data):
         """
-        sum amplitude suqare with density _get_cg_matrix
+        sum amplitude suqare with density
 
         .. math::
             P = \\sum_{m, m', \\cdots } A_{m, \\cdots}  \\rho_{m, m'} A^{*}_{m', \\cdots}
