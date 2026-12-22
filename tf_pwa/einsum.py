@@ -42,17 +42,22 @@ def replace_ellipsis(expr, shapes):
     return ret, extra
 
 
-def _get_order_bound_list(bd_dict, ord_dict, idx, left=0):
+def _get_order_bound_list(bd_dict, ord_dict, idx, left=0, visiting=None):
     if idx in ord_dict:
         return [ord_dict[idx]]
     assert idx in bd_dict, "not found"
+    if visiting is None:
+        visiting = set()
+    if idx in visiting:
+        return []
+    visiting = visiting | {idx}
     bd = bd_dict[idx]
     od = []
     for i in bd[left]:
         if i in ord_dict:
             od.append(ord_dict[i])
         else:
-            od += _get_order_bound_list(bd_dict, ord_dict, i, left)
+            od += _get_order_bound_list(bd_dict, ord_dict, i, left, visiting)
     return od
 
 
@@ -88,8 +93,10 @@ def ordered_indices(expr, shapes):
                     bound_dict[i][1].append("_max")
 
     for i in bound_dict:
-        left = max(_get_order_bound_list(bound_dict, base_order, i, 0))
-        right = min(_get_order_bound_list(bound_dict, base_order, i, 1))
+        left_values = _get_order_bound_list(bound_dict, base_order, i, 0)
+        right_values = _get_order_bound_list(bound_dict, base_order, i, 1)
+        left = max(left_values) if left_values else base_order["_min"]
+        right = min(right_values) if right_values else base_order["_max"]
         if right > left:
             base_order[i] = left * 0.4 + right * 0.6
         else:
