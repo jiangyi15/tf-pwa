@@ -59,7 +59,13 @@ def create_config(default=None):
 
 
 set_config, get_config, regist_config = create_config(
-    {"multi_gpus": False, "dtype": "float64", "complex_dtype": "complex128"}
+    {
+        "multi_gpus": False,
+        "dtype": "float64",
+        "complex_dtype": "complex128",
+        "strict_out_order": False,
+        "use_tf_einsum": False,
+    }
 )
 
 

@@ -319,7 +319,12 @@ class BaseDecay(object):
 
     @simple_cache_fun  # @functools.lru_cache()
     def get_id(self):
-        return (self.core, tuple(sorted(self.outs)))
+        if get_config("strict_out_order"):
+            # opt-in: keep the daughter order (order-sensitive identity)
+            return (self.core, tuple(self.outs))
+        else:
+            # original default: order-insensitive identity
+            return (self.core, tuple(sorted(self.outs)))
 
     def __hash__(self):
         return hash(self.get_id())
@@ -751,6 +756,8 @@ class DecayChain(object):
         """
         if not isinstance(other, DecayChain):
             raise TypeError("unsupport type {}".format(type(other)))
+        if get_config("strict_out_order"):
+            return self.standard_topology() == other.standard_topology()
         return self.topology_id(identical) == other.topology_id(identical)
 
     def get_all_particles(self):
