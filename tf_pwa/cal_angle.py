@@ -406,6 +406,37 @@ def aligned_angle_ref_rule2(decay_group, decay_chain_struct, decay_data, data):
     return set_x, ref_matrix_final
 
 
+def aligned_angle_ref_rule3(decay_group, decay_chain_struct, decay_data, data):
+    """Pure-rotation center-of-mass reference (``align_ref="cm_rotation"``).
+
+    Per final the reference is the rotation ``r`` taking the lab z axis onto
+    the final momentum, with the reference boost identity (for massive and
+    massless finals).  Unlike rule2 (``align_ref="center_mass"``), no massive
+    rest-frame boost ``inv(r) Bp r`` is included; that boost is not
+    parity-covariant.
+    """
+    set_x = {}  # reference particles
+    ref_matrix_final = {}
+    for i in decay_group.outs:
+        set_x[i] = (
+            None,
+            {"x": np.array([[1.0, 0, 0]]), "z": np.array([[0.0, 0, 1]])},
+        )
+        p = data[i]["p"]
+        ang, _ = EulerAngle.angle_zx_z_getx(
+            np.array([[0.0, 0, 1]]),
+            np.array([[1.0, 0, 0]]),
+            LorentzVector.vect(p),
+        )
+        r = SU2M.Rotation_y(ang["beta"]) * SU2M.Rotation_z(ang["alpha"])
+        ref_matrix_final[i] = {
+            "b_matrix": SU2M([[1, 0], [0, 1]]),
+            "r_matrix": r,
+        }
+
+    return set_x, ref_matrix_final
+
+
 def cal_angle_from_particle(
     data,
     decay_group: DecayGroup,
@@ -413,7 +444,7 @@ def cal_angle_from_particle(
     random_z=True,
     r_boost=True,
     final_rest=True,
-    align_ref=None,  # "center_mass",
+    align_ref=None,  # "center_mass", "cm_rotation"
     only_left_angle=False,
 ):
     """
@@ -443,6 +474,10 @@ def cal_angle_from_particle(
         decay_data[i] = data_i
     if align_ref == "center_mass":
         set_x, ref_matrix_final = aligned_angle_ref_rule2(
+            decay_group, decay_chain_struct, decay_data, data
+        )
+    elif align_ref == "cm_rotation":
+        set_x, ref_matrix_final = aligned_angle_ref_rule3(
             decay_group, decay_chain_struct, decay_data, data
         )
     else:
