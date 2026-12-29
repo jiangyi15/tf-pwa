@@ -8,6 +8,7 @@ from tf_pwa.breit_wigner import (
     BW,
     BWR,
     BWR2,
+    BWR3,
     GS,
     Bprime,
     Bprime_polynomial,
@@ -35,11 +36,32 @@ from .core import (
 )
 
 
+class ParticleBWRBase(Particle):
+    def get_amp(self, data, data_c, **kwargs):
+        mass = self.get_mass()
+        width = self.get_width()
+        if width is None:
+            return tf.ones_like(data["m"])
+        if not self.running_width:
+            ret = BW(data["m"], mass, width)
+        else:
+            q2 = data_c["|q|2"]
+            q02 = data_c["|q0|2"]
+            if self.bw_l is None:
+                decay = self.decay[0]
+                self.bw_l = min(decay.get_l_list())
+            ret = self.BWR(data["m"], mass, width, q2, q02, self.bw_l, self.d)
+        return ret
+
+    def BWR(self, m, mass, width, q2, q02, bw_l, d):
+        raise NotImplemented
+
+
 @regist_particle("BWR2")
-class ParticleBWR2(Particle):
+class ParticleBWR2(ParticleBWRBase):
     """
         .. math::
-            R(m) = \\frac{1}{m_0^2 - m^2 - i m_0 \\Gamma(m)}
+            R(m) = \\frac{1}{m_0^2 - m^2 + i m_0 \\Gamma(m)}
 
         The difference of `BWR`, `BWR2` is the behavior when mass is below the threshold ( :math:`m_0 = 0.1 < 0.1 + 0.1 = m_1 + m_2`).
 
@@ -57,21 +79,35 @@ class ParticleBWR2(Particle):
 
     """
 
-    def get_amp(self, data, data_c, **kwargs):
-        mass = self.get_mass()
-        width = self.get_width()
-        if width is None:
-            return tf.ones_like(data["m"])
-        if not self.running_width:
-            ret = BW(data["m"], mass, width)
-        else:
-            q2 = data_c["|q|2"]
-            q02 = data_c["|q0|2"]
-            if self.bw_l is None:
-                decay = self.decay[0]
-                self.bw_l = min(decay.get_l_list())
-            ret = BWR2(data["m"], mass, width, q2, q02, self.bw_l, self.d)
-        return ret
+    def BWR(self, m, mass, width, q2, q02, bw_l, d):
+        return BWR2(m, mass, width, q2, q02, bw_l, d)
+
+
+@regist_particle("BWR3")
+class ParticleBWR3(ParticleBWRBase):
+    """
+        .. math::
+            R(m) = \\frac{1}{m_0^2 - m^2 - i m_0 \\Gamma(m)}
+
+        The difference of `BWR`, `BWR2` is the behavior when mass is below the threshold ( :math:`m_0 = 0.1 < 0.1 + 0.1 = m_1 + m_2`).
+
+
+    .. plot::
+
+        >>> import matplotlib.pyplot as plt
+        >>> plt.clf()
+        >>> from tf_pwa.utils import plot_particle_model
+        >>> axis = plot_particle_model("BWR", {"mass": 0.1})
+        >>> axis = plot_particle_model("BWR2", {"mass": 0.1}, axis=axis)
+        >>> axis = plot_particle_model("BWR3", {"mass": 0.1}, axis=axis)
+        >>> axis = plot_particle_model("BWR_below", {"mass": 0.1}, axis=axis)
+        >>> axis = plot_particle_model("BWR_coupling", {"mass": 0.1}, axis=axis)
+        >>> leg = axis[2].legend()
+
+    """
+
+    def BWR(self, m, mass, width, q2, q02, bw_l, d):
+        return BWR3(m, mass, width, q2, q02, bw_l, d)
 
 
 @regist_particle("BWR_below")
