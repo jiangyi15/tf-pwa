@@ -1961,7 +1961,7 @@ class DecayGroup(BaseDecayGroup, AmpBase):
             else:
                 p_reverse = [Ellipsis] + [
                     slice(None, None, 1)
-                    for i in range(len(amp_swap.shape) - 1)
+                    for i in range(len(amp_swap.shape) - 2)
                 ]
 
             amp = (

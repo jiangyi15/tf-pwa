@@ -26,6 +26,8 @@ for config_file in [
     "config_covten3.yml",
     "config3_2.yml",
     "config3_3.yml",
+    "config3_cm_rotation.yml",
+    "config3_2_cm_rotation.yml",
 ]:
     config = ConfigLoader("configs/" + config_file)
     config.set_params(config_hel.get_params())
