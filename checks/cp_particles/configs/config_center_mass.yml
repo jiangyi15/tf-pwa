@@ -1,0 +1,39 @@
+data:
+  dat_order: [p, pbar, gamma]
+  cp_particles: [[p, pbar]]
+  align_ref: center_mass
+  random_z: False
+
+decay:
+  Jpsi:
+  - [gamma, X]
+  X: [p, pbar]
+
+particle:
+  $top:
+    Jpsi:
+      J: 1
+      P: -1
+      C: -1
+      mass: 3.0969
+      inverse_helicity_cp: True
+  $finals:
+    p:
+      J: 1/2
+      P: 1
+      mass: 0.938272
+    pbar:
+      J: 1/2
+      P: 1
+      mass: 0.938272
+    gamma:
+      J: 1
+      P: -1
+      C: -1
+      mass: 0.0
+  X:
+    J: 1
+    P: -1
+    C: -1
+    mass: 2.2
+    width: 0.2

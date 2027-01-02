@@ -1953,14 +1953,15 @@ class DecayGroup(BaseDecayGroup, AmpBase):
                 tuple(change), len(amp_swap.shape)
             )
             if self.inverse_helicity_cp:
+                # cp inverse only the finals
                 p_reverse = [Ellipsis] + [
                     slice(None, None, -1)
-                    for i in range(len(amp_swap.shape) - 1)
+                    for i in range(len(amp_swap.shape) - 2)
                 ]
             else:
                 p_reverse = [Ellipsis] + [
                     slice(None, None, 1)
-                    for i in range(len(amp_swap.shape) - 1)
+                    for i in range(len(amp_swap.shape) - 2)
                 ]
 
             amp = (
